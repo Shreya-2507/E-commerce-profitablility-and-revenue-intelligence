@@ -1,4 +1,5 @@
 # 📊 E-Commerce Profitability & Revenue Intelligence
+**Project Dashboard:** [View Interactive Dashboard](https://shreya-2507.github.io/E-commerce-profitablility-and-revenue-intelligence/)
 
 ### Analyzing Sales, Revenue, Profitability, and Discount Strategies Using SQL
 

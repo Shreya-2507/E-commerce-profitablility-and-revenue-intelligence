@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>E-commerce Profitability & Revenue Intelligence</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--ink:#172033;--muted:#697386;--line:#e7eaf1;--navy:#172b4d;--blue:#4776e6;--teal:#16a6a1;--red:#d94b62;--green:#16845b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Inter,Arial,sans-serif;color:var(--ink)}
+header{background:linear-gradient(120deg,#142744,#263f69);color:#fff;padding:28px 4vw 24px}
+header .eyebrow{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#a9c3ef;font-weight:700}
+h1{font-size:clamp(24px,3vw,34px);margin:8px 0}header p{margin:0;color:#d5deed;font-size:14px}
+.wrap{max-width:1440px;margin:auto;padding:22px 4vw 44px}
+.toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
+.upload{background:#fff;border:1px dashed #9aabc7;padding:12px 16px;border-radius:12px;font-size:13px}
+input[type=file]{max-width:220px}select,button{border:1px solid var(--line);background:#fff;padding:10px 12px;border-radius:9px;color:var(--ink)}
+button{background:var(--navy);color:white;border:0;cursor:pointer}button:hover{opacity:.9}
+.status{font-size:12px;color:var(--muted);margin-left:auto}
+.notice{background:#fff8e8;border:1px solid #f2dfad;color:#775a16;padding:12px 15px;border-radius:10px;font-size:13px;margin-bottom:18px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 3px 12px rgba(20,39,68,.035)}
+.kpi-label{font-size:12px;color:var(--muted);font-weight:600}.kpi-value{font-size:27px;font-weight:750;margin:10px 0 4px}.kpi-note{font-size:11px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;margin-bottom:16px}
+.card h2{font-size:15px;margin:0 0 4px}.sub{font-size:11px;color:var(--muted);margin-bottom:15px}
+.chartbox{height:280px;position:relative}
+.insights{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.insight{border-left:3px solid var(--blue);padding-left:12px}.insight strong{display:block;font-size:13px;margin-bottom:5px}.insight span{font-size:12px;color:var(--muted);line-height:1.5}
+table{border-collapse:collapse;width:100%;font-size:12px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:650;background:#fafbfe}td.num{text-align:right;font-variant-numeric:tabular-nums}
+.table-wrap{overflow:auto}.negative{color:var(--red);font-weight:700}.positive{color:var(--green);font-weight:700}
+footer{text-align:center;color:#8791a3;font-size:11px;margin-top:22px}
+@media(max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.insights{grid-template-columns:1fr}}
+@media(max-width:520px){.kpis{grid-template-columns:1fr 1fr}.kpi-value{font-size:21px}.wrap{padding:16px 4vw}}
+</style>
+</head>
+<body>
+<header><div class="eyebrow">Business Intelligence Dashboard</div><h1>E-commerce Profitability & Revenue Intelligence</h1><p>Sales performance • Margin health • Discount effectiveness • Sub-category opportunities</p></header>
+<main class="wrap">
+<div class="toolbar">
+ <label class="upload">Upload your Superstore CSV: <input id="file" type="file" accept=".csv"></label>
+ <select id="category"><option value="">All categories</option></select>
+ <select id="region"><option value="">All regions</option></select>
+ <button id="reset">Reset filters</button>
+ <span class="status" id="status">Waiting for dataset upload</span>
+</div>
+<div class="notice"><b>Data required:</b> Upload the original CSV containing Sales, Profit, Discount, Quantity, Category and Sub-Category. Figures remain blank until your file is loaded. This prevents sample figures from being mistaken for your actual project results.</div>
+<section class="kpis">
+ <div class="card"><div class="kpi-label">TOTAL REVENUE</div><div class="kpi-value" id="revenue">—</div><div class="kpi-note">Sum of sales in current filter</div></div>
+ <div class="card"><div class="kpi-label">TOTAL PROFIT</div><div class="kpi-value" id="profit">—</div><div class="kpi-note">Net profit in current filter</div></div>
+ <div class="card"><div class="kpi-label">PROFIT MARGIN</div><div class="kpi-value" id="margin">—</div><div class="kpi-note">Total profit ÷ total revenue</div></div>
+ <div class="card"><div class="kpi-label">UNITS SOLD</div><div class="kpi-value" id="quantity">—</div><div class="kpi-note">Sum of quantity</div></div>
+</section>
+<section class="grid">
+ <div class="card"><h2>Revenue by category</h2><div class="sub">Which categories contribute most to sales?</div><div class="chartbox"><canvas id="categoryChart"></canvas></div></div>
+ <div class="card"><h2>Profit by category</h2><div class="sub">Compare net profit contribution</div><div class="chartbox"><canvas id="profitChart"></canvas></div></div>
+</section>
+<section class="grid">
+ <div class="card"><h2>Sub-category profitability</h2><div class="sub">Profit by sub-category, including loss-making areas</div><div class="chartbox"><canvas id="subChart"></canvas></div></div>
+ <div class="card"><h2>Average discount vs. profit</h2><div class="sub">Average discount and total profit by sub-category</div><div class="chartbox"><canvas id="discountChart"></canvas></div></div>
+</section>
+<section class="card" style="margin-bottom:16px"><h2>Sub-category performance table</h2><div class="sub">Ranked by revenue. Negative profit identifies loss-making sub-categories.</div><div class="table-wrap"><table><thead><tr><th>Sub-category</th><th>Revenue</th><th>Profit</th><th>Margin</th><th>Avg. discount</th><th>Quantity</th></tr></thead><tbody id="table"><tr><td colspan="6">Upload your CSV to populate the report.</td></tr></tbody></table></div></section>
+<section class="card"><h2>Business insight prompts</h2><div class="sub">Use the filtered results to validate these questions before writing recommendations.</div><div class="insights" id="insights">
+ <div class="insight"><strong>Margin health</strong><span>Which sub-categories generate strong revenue but weak or negative margins?</span></div>
+ <div class="insight"><strong>Discount effectiveness</strong><span>Do higher average discounts coincide with weaker profitability? This is an association, not proof of causation.</span></div>
+ <div class="insight"><strong>Action areas</strong><span>Prioritize review of loss-making sub-categories, discount rules and pricing before recommending changes.</span></div>
+</div></section>
+<footer>Built for the E-commerce Profitability & Revenue Intelligence SQL project • Upload data locally in your browser</footer>
+</main>
+<script>
+let rows=[], charts={};
+const aliases={sales:['sales','revenue'],profit:['profit'],discount:['discount'],quantity:['quantity','qty'],category:['category'],sub:['sub-category','subcategory','sub_category'],region:['region']};
+function keyOf(obj,kind){let keys=Object.keys(obj);let found=keys.find(k=>aliases[kind].includes(k.toLowerCase().replace(/_/g,'-').trim()));return found}
+function num(v){if(v===null||v===undefined||v==='')return 0;return Number(String(v).replace(/[$,]/g,''))||0}
+function money(v){return new Intl.NumberFormat('en-IN',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(v)}
+function sum(a,k){return a.reduce((s,r)=>s+r[k],0)}
+function aggregate(data,key){let m={};data.forEach(r=>{let x=r[key]||'Unknown';if(!m[x])m[x]={name:x,sales:0,profit:0,discount:0,quantity:0,n:0};m[x].sales+=r.sales;m[x].profit+=r.profit;m[x].discount+=r.discount;m[x].quantity+=r.quantity;m[x].n++});return Object.values(m).map(x=>({...x,avgDiscount:x.discount/x.n,margin:x.sales?x.profit/x.sales:0}));}
+function chart(id,type,labels,datasets,opts={}){if(charts[id])charts[id].destroy();charts[id]=new Chart(document.getElementById(id),{type,data:{labels,datasets},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:datasets.length>1,position:'bottom'}},scales:type==='doughnut'?{}:{y:{beginAtZero:true}},...opts}})}
+function populateSelect(id,values){let el=document.getElementById(id),old=el.value;el.innerHTML='<option value="">All '+(id==='category'?'categories':'regions')+'</option>'+values.sort().map(v=>`<option>${v}</option>`).join('');el.value=old}
+function render(){
+ let c=document.getElementById('category').value,r=document.getElementById('region').value;
+ let d=rows.filter(x=>(!c||x.category===c)&&(!r||x.region===r));
+ let rev=sum(d,'sales'),prof=sum(d,'profit'),qty=sum(d,'quantity');
+ document.getElementById('revenue').textContent=money(rev);document.getElementById('profit').textContent=money(prof);
+ document.getElementById('profit').style.color=prof<0?'#d94b62':'#16845b';
+ document.getElementById('margin').textContent=(rev?prof/rev*100:0).toFixed(2)+'%';document.getElementById('quantity').textContent=qty.toLocaleString('en-IN');
+ let cats=aggregate(d,'category'),subs=aggregate(d,'sub');
+ chart('categoryChart','bar',cats.map(x=>x.name),[{label:'Revenue',data:cats.map(x=>x.sales),backgroundColor:'#4776e6',borderRadius:5}]);
+ chart('profitChart','bar',cats.map(x=>x.name),[{label:'Profit',data:cats.map(x=>x.profit),backgroundColor:cats.map(x=>x.profit<0?'#d94b62':'#16a6a1'),borderRadius:5}]);
+ let sorted=[...subs].sort((a,b)=>a.profit-b.profit);
+ chart('subChart','bar',sorted.map(x=>x.name),[{label:'Profit',data:sorted.map(x=>x.profit),backgroundColor:sorted.map(x=>x.profit<0?'#d94b62':'#16a6a1'),borderRadius:4}],{indexAxis:'y'});
+ chart('discountChart','scatter',[],[{label:'Sub-categories',data:subs.map(x=>({x:x.avgDiscount,y:x.profit,label:x.name})),backgroundColor:'#4776e6',pointRadius:6}],{plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.raw.label}: ${(ctx.raw.x*100).toFixed(1)}% avg discount, ${money(ctx.raw.y)} profit`}}},scales:{x:{title:{display:true,text:'Average discount (decimal)'},beginAtZero:true},y:{title:{display:true,text:'Total profit'}}}});
+ document.getElementById('table').innerHTML=subs.sort((a,b)=>b.sales-a.sales).map(x=>`<tr><td>${x.name}</td><td class="num">${money(x.sales)}</td><td class="num ${x.profit<0?'negative':'positive'}">${money(x.profit)}</td><td class="num">${(x.margin*100).toFixed(2)}%</td><td class="num">${(x.avgDiscount*100).toFixed(1)}%</td><td class="num">${x.quantity.toLocaleString('en-IN')}</td></tr>`).join('')||'<tr><td colspan="6">No rows match these filters.</td></tr>';
+ let loss=[...subs].filter(x=>x.profit<0).sort((a,b)=>a.profit-b.profit);
+ let high=[...subs].sort((a,b)=>b.sales-a.sales)[0];
+ document.getElementById('insights').innerHTML=`
+ <div class="insight"><strong>Loss-making sub-categories</strong><span>${loss.length?loss.slice(0,4).map(x=>`${x.name} (${money(x.profit)})`).join(', '):'No loss-making sub-categories in this filter.'}</span></div>
+ <div class="insight"><strong>Largest revenue contributor</strong><span>${high?`${high.name} contributes ${money(high.sales)} in revenue, with a ${(high.margin*100).toFixed(2)}% margin.`:'No data available.'}</span></div>
+ <div class="insight"><strong>Discount review</strong><span>Compare discount levels with profit across sub-categories. Treat the relationship as descriptive, not causal.</span></div>`;
+}
+document.getElementById('file').addEventListener('change',e=>{let f=e.target.files[0];if(!f)return;Papa.parse(f,{header:true,skipEmptyLines:true,dynamicTyping:false,complete:res=>{
+ if(!res.data.length){alert('No data rows found.');return}
+ let sample=res.data[0],ks={};for(let k in aliases)ks[k]=keyOf(sample,k);
+ let missing=Object.entries(ks).filter(([k,v])=>!v&&['sales','profit','discount','quantity','category','sub'].includes(k)).map(([k])=>k);
+ if(missing.length){alert('Missing required columns: '+missing.join(', ')+'. Please check your CSV headers.');return}
+ rows=res.data.map(o=>({sales:num(o[ks.sales]),profit:num(o[ks.profit]),discount:num(o[ks.discount]),quantity:num(o[ks.quantity]),category:String(o[ks.category]||'Unknown'),sub:String(o[ks.sub]||'Unknown'),region:ks.region?String(o[ks.region]||'Unknown'):'All'}));
+ populateSelect('category',[...new Set(rows.map(x=>x.category))]);populateSelect('region',[...new Set(rows.map(x=>x.region))]);
+ document.getElementById('status').textContent=`Loaded ${rows.length.toLocaleString()} records from ${f.name}`;document.querySelector('.notice').style.display='none';render();
+ }});});
+document.getElementById('category').addEventListener('change',render);document.getElementById('region').addEventListener('change',render);
+document.getElementById('reset').addEventListener('click',()=>{document.getElementById('category').value='';document.getElementById('region').value='';if(rows.length)render()});
+</script>
+</body></html>
